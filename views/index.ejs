@@ -162,6 +162,8 @@
             <option value="username">Username (A–Z)</option>
             <option value="full_name">Full Name (A–Z)</option>
             <option value="verified">Verified First</option>
+            <option value="public">Public First</option>
+            <option value="private">Private First</option>
           </select>
         </div>
 
@@ -327,6 +329,12 @@
       }
       if (sortBy === 'verified') {
         return [...filtered].sort((a, b) => Number(Boolean(b.is_verified)) - Number(Boolean(a.is_verified)));
+      }
+      if (sortBy === 'public') {
+        return [...filtered].sort((a, b) => Number(Boolean(a.is_private)) - Number(Boolean(b.is_private)));
+      }
+      if (sortBy === 'private') {
+        return [...filtered].sort((a, b) => Number(Boolean(b.is_private)) - Number(Boolean(a.is_private)));
       }
       return filtered;
     }
@@ -639,10 +647,11 @@
         imgWrap.className = 'avatar-wrap';
 
         const img = document.createElement('img');
-        img.src = follower.profile_pic_url || fallback;
+        img.src = follower.profile_pic_url
+          ? `/api/avatar?url=${encodeURIComponent(follower.profile_pic_url)}`
+          : fallback;
         img.alt = follower.username;
         img.className = 'follower-avatar';
-        img.referrerPolicy = 'no-referrer';
         img.loading = 'lazy';
         img.onerror = () => { img.src = fallback; };
 
@@ -670,7 +679,8 @@
         if (follower.is_private) {
           const p = document.createElement('span');
           p.className = 'badge-private';
-          p.textContent = 'Private';
+          p.title = 'Private account';
+          p.textContent = '🔒';
           unameRow.appendChild(p);
         }
 

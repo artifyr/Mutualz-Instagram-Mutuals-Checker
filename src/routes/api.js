@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const fetch = require('node-fetch');
 const instagramClient = require('../services/instagramClient');
 
 const router = express.Router();
@@ -150,6 +151,27 @@ router.post('/excluded', (req, res) => {
         return res.json({ success: true, usernames: cleaned });
     } catch (error) {
         return res.status(500).json({ error: 'Failed to write excluded.txt' });
+    }
+});
+
+router.get('/avatar', async (req, res) => {
+    try {
+        const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+        if (!rawUrl.startsWith('https://')) {
+            return res.status(400).end();
+        }
+        const parsed = new URL(rawUrl);
+        if (!parsed.hostname.endsWith('cdninstagram.com') && !parsed.hostname.endsWith('fbcdn.net')) {
+            return res.status(403).end();
+        }
+        const imgRes = await fetch(rawUrl);
+        if (!imgRes.ok) return res.status(imgRes.status).end();
+        res.setHeader('Content-Type', imgRes.headers.get('content-type') || 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        const buf = await imgRes.buffer();
+        return res.send(buf);
+    } catch {
+        return res.status(404).end();
     }
 });
 

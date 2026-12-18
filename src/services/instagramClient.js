@@ -1,6 +1,7 @@
 const fetch = require('node-fetch');
 
 const IG_API_BASE = 'https://i.instagram.com/api/v1';
+const CACHE_TTL_MS = 10 * 60 * 1000;
 const IG_APP_ID = '936619743392459';
 const MOBILE_UA = 'Instagram 76.0.0.15.395 Android (24/7.0; 380dpi; 1080x1920; OnePlus; ONEPLUS A3010; OnePlus3T; qcom; en_US; 138226743)';
 const WEB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -141,10 +142,13 @@ class InstagramClient {
 
     async getConnections(username, type = 'followers', limit = 10000, onProgress = null, sessionId = null) {
         const cacheKey = `${type}_${username.toLowerCase()}`;
-        if (this.cache.has(cacheKey)) {
-            const cached = this.cache.get(cacheKey);
-            onProgress?.({ username, type, fetched: cached.length, cached: true });
-            return cached;
+        const cachedEntry = this.cache.get(cacheKey);
+        if (cachedEntry && Date.now() < cachedEntry.expiresAt) {
+            onProgress?.({ username, type, fetched: cachedEntry.data.length, cached: true });
+            return cachedEntry.data;
+        }
+        if (cachedEntry) {
+            this.cache.delete(cacheKey);
         }
 
         const user = await this.fetchUserInfo(username, false, sessionId);
@@ -159,7 +163,7 @@ class InstagramClient {
 
         onProgress?.({ username, type, fetched: 0 });
         const list = await this.fetchConnectionList(user.pk || user.id, username, type, limit, onProgress, sessionId);
-        this.cache.set(cacheKey, list);
+        this.cache.set(cacheKey, { data: list, expiresAt: Date.now() + CACHE_TTL_MS });
         return list;
     }
 
