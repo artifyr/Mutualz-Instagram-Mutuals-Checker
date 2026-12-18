@@ -22,6 +22,9 @@
 
 body {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   background-color: var(--bg);
   color: var(--text);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -56,6 +59,7 @@ body {
 #app {
   position: relative;
   z-index: 1;
+  width: 100%;
   max-width: 780px;
   margin: 0 auto;
   padding: 56px 20px 80px;
