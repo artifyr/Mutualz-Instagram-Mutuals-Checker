@@ -277,6 +277,16 @@
       addUsernameBtn.style.display = canAdd ? 'inline-flex' : 'none';
     }
 
+    function updateSearchButtonState() {
+      const filled = Array.from(document.querySelectorAll('.username-input'))
+        .map(i => i.value.trim().replace(/^@/, ''))
+        .filter(Boolean);
+      searchBtn.disabled = filled.length < 2;
+    }
+
+    usernamesContainer.addEventListener('input', updateSearchButtonState);
+    updateSearchButtonState();
+
     document.querySelectorAll('.mode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
@@ -291,6 +301,7 @@
           renumberRows();
         }
         updateAddButtonVisibility();
+        updateSearchButtonState();
       });
     });
 
@@ -334,11 +345,13 @@
         row.remove();
         renumberRows();
         updateAddButtonVisibility();
+        updateSearchButtonState();
       });
 
       row.append(num, prefix, input, removeBtn);
       usernamesContainer.appendChild(row);
       updateAddButtonVisibility();
+      updateSearchButtonState();
       input.focus();
     });
 
