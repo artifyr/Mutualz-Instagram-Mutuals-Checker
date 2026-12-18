@@ -480,10 +480,12 @@
       if (!visible.length) return;
       const escapeCsv = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
       const rows = [
-        ['username', 'full_name', 'profile_url'].join(','),
+        ['username', 'full_name', 'visibility', 'verified', 'profile_url'].join(','),
         ...visible.map(f => [
           escapeCsv(f.username),
           escapeCsv(f.full_name),
+          escapeCsv(f.is_private ? 'Private' : 'Public'),
+          escapeCsv(f.is_verified ? 'Yes' : 'No'),
           escapeCsv(`https://www.instagram.com/${f.username}/`)
         ].join(','))
       ];
@@ -496,9 +498,10 @@
       const payload = visible.map(f => ({
         username: f.username,
         full_name: f.full_name || '',
-        profile_url: `https://www.instagram.com/${f.username}/`,
-        is_verified: Boolean(f.is_verified),
+        visibility: f.is_private ? 'Private' : 'Public',
         is_private: Boolean(f.is_private),
+        is_verified: Boolean(f.is_verified),
+        profile_url: `https://www.instagram.com/${f.username}/`,
       }));
       downloadFile('mutualz-results.json', JSON.stringify(payload, null, 2), 'application/json');
     });
