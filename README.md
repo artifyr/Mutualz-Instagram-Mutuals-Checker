@@ -1,6 +1,6 @@
 # MutualZ
 
-A self-hosted Node.js & Express web app for finding follower and following overlaps between Instagram accounts—with live progress streaming and a modern dark UI.
+A fully local, self-hosted Node.js & Express web app for finding follower and following overlaps between Instagram accounts—with live progress streaming and a modern dark UI. Everything runs locally on your machine with no external servers or data collection.
 
 ![MutualZ Preview](assets/preview.jpg)
 
@@ -51,5 +51,5 @@ A self-hosted Node.js & Express web app for finding follower and following overl
 
 ## Notes
 
-- Requests are paced with a 1.5s delay per page (50 users/page) to reduce the risk of Instagram rate limits (`429`).
+- Accounts with a large follower or following count will take longer to scan due to rate-limit pacing (1.5s delay per 50-user page).
 - Intended for personal/local use only. Respect Instagram's Terms of Service.
