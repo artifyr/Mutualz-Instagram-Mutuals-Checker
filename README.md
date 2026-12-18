@@ -4,8 +4,6 @@ A self-hosted Node.js & Express web app for finding follower and following overl
 
 ![MutualZ Preview](assets/preview.jpg)
 
----
-
 ## Features
 
 - **Three Comparison Modes**
@@ -18,14 +16,10 @@ A self-hosted Node.js & Express web app for finding follower and following overl
 - **In-Memory Caching** — Reuses previously fetched follower/following lists during the active server session.
 - **Quick Filtering & Export** — Live search filter, one-click username copy, and direct profile links.
 
----
-
 ## Requirements
 
 - [Node.js](https://nodejs.org/) v18+ (uses built-in `--watch` for hot reload)
 - An Instagram `sessionid` cookie
-
----
 
 ## Quick Start
 
@@ -54,8 +48,6 @@ A self-hosted Node.js & Express web app for finding follower and following overl
    npm start
    ```
    Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
 
 ## Notes
 
