@@ -2,6 +2,8 @@
 
 A self-hosted Node.js & Express web app for finding follower and following overlaps between Instagram accounts—with live progress streaming and a modern dark UI.
 
+![MutualZ Preview](assets/preview.jpg)
+
 ---
 
 ## Features
