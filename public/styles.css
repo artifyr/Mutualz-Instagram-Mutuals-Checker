@@ -361,31 +361,37 @@ body {
 
 .error-section {
   border-color: rgba(239, 68, 68, 0.35);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.08), rgba(24, 24, 27, 0.85));
 }
 
 .error-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 14px;
   margin-bottom: 18px;
 }
 
 .error-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: rgba(239, 68, 68, 0.15);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.3);
   color: var(--danger);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
+  font-size: 15px;
   flex-shrink: 0;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.18);
 }
 
 .error-head h3 {
-  font-size: 16px;
-  margin-bottom: 4px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 2px;
 }
 
 .error-head p {
