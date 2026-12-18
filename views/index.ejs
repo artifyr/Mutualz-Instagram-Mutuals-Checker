@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>
+    <%= title %>
+  </title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <div id="app">
+    <header class="hero">
+      <div class="badge" id="session-badge">
+        <span class="badge-dot" id="session-dot"></span>
+        <span id="session-text">CHECKING SESSION...</span>
+      </div>
+      <h1>Instagram Mutuals Checker</h1>
+      <p class="tagline">Discover overlapping followers between public accounts and private accounts you follow.</p>
+    </header>
+
+    <main class="container">
+      <!-- SEARCH -->
+      <section class="glass-card search-section">
+        <div class="card-header">
+          <span class="section-label">TARGET PROFILES</span>
+          <span class="hint-text">Enter 2 or more usernames</span>
+        </div>
+
+        <div class="mode-toggle" role="tablist" aria-label="Comparison mode">
+          <button type="button" class="mode-btn active" data-mode="mutual_followers">Mutual Followers</button>
+          <button type="button" class="mode-btn" data-mode="following_overlap">01's Following → Follows 02</button>
+          <button type="button" class="mode-btn" data-mode="mutual_following">Mutual Following</button>
+        </div>
+
+        <div id="usernames-container" class="usernames-container">
+          <div class="input-row">
+            <span class="input-num">01</span>
+            <span class="at-prefix">@</span>
+            <input type="text" class="username-input" placeholder="username" autocomplete="off" autocorrect="off"
+              autocapitalize="off" spellcheck="false" />
+          </div>
+          <div class="input-row">
+            <span class="input-num">02</span>
+            <span class="at-prefix">@</span>
+            <input type="text" class="username-input" placeholder="username" autocomplete="off" autocorrect="off"
+              autocapitalize="off" spellcheck="false" />
+          </div>
+        </div>
+
+        <div class="exclude-box">
+          <input type="text" id="exclude-input" class="filter-input"
+            placeholder="Exclude usernames (e.g. friend1, friend2)..." autocomplete="off" />
+          <label class="exclude-file-toggle">
+            <input type="checkbox" id="use-excluded-file" class="toggle-input" />
+            <span class="toggle-switch" aria-hidden="true"></span>
+            <span>Sync with <code>excluded.txt</code></span>
+          </label>
+        </div>
+
+        <div class="exclude-box">
+          <input type="password" id="session-id-input" class="filter-input"
+            placeholder="Instagram Session ID (optional if set in .env — stays in browser only, never stored)"
+            autocomplete="off" />
+          <label class="exclude-file-toggle">
+            <input type="checkbox" id="clear-session-toggle" class="toggle-input" checked />
+            <span class="toggle-switch" aria-hidden="true"></span>
+            <span>Clear session ID after each scan</span>
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button id="add-username-btn" class="btn btn-ghost" type="button" style="display: none;">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M7 2V12M2 7H12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            Add Profile
+          </button>
+          <button id="search-btn" class="btn btn-primary" type="button">
+            <span>Run Scan</span>
+            <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+              <path d="M3 7.5H12M12 7.5L8 3.5M12 7.5L8 11.5" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- LOADING -->
+      <section id="loading-section" class="glass-card loading-section" style="display: none;">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="loading-text" class="loading-text">Scanning follower lists<span class="blink-dots"></span></p>
+        <p class="loading-sub">Fetching pages safely with rate-limit delays</p>
+        <button id="cancel-scan-btn" class="btn btn-ghost btn-sm" type="button" style="margin-top: 14px;">Cancel
+          Scan</button>
+      </section>
+
+      <!-- ERROR -->
+      <section id="error-section" class="glass-card error-section" style="display: none;">
+        <div class="error-head">
+          <div class="error-icon" aria-hidden="true">!</div>
+          <div>
+            <h3>Scan Failed</h3>
+            <p id="error-message">An unexpected error occurred.</p>
+          </div>
+        </div>
+        <div class="error-tips">
+          <p class="section-label">TROUBLESHOOTING</p>
+          <ul>
+            <li>Verify usernames are spelled correctly</li>
+            <li>Accounts must be public, or private accounts you follow</li>
+            <li>Instagram may be rate-limiting — wait a few minutes and retry</li>
+            <li>Your session ID may have expired; update <code>INSTAGRAM_SESSION_ID</code> in <code>.env</code></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- RESULTS -->
+      <section id="results-section" class="glass-card results-section" style="display: none;">
+        <div class="results-header">
+          <div>
+            <span class="section-label">SCAN COMPLETE</span>
+            <h2 class="results-title">Overlap Report</h2>
+          </div>
+          <div class="results-actions">
+            <button id="clear-cache-btn" class="btn btn-ghost btn-sm" type="button">Clear Cache</button>
+            <button id="export-csv-btn" class="btn btn-ghost btn-sm" type="button">Export CSV</button>
+            <button id="export-json-btn" class="btn btn-ghost btn-sm" type="button">Export JSON</button>
+            <button id="copy-btn" class="btn btn-ghost btn-sm" type="button">Copy Usernames</button>
+            <button id="clear-btn" class="btn btn-ghost btn-sm" type="button">New Scan</button>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat-box">
+            <span class="stat-label">Profiles Scanned</span>
+            <span id="accounts-count" class="stat-value">0</span>
+          </div>
+          <div class="stat-box stat-accent">
+            <span class="stat-label">Mutual Followers</span>
+            <span id="mutual-count" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="filter-bar" id="filter-bar">
+          <input type="text" id="filter-input" class="filter-input" placeholder="Filter by username or name..."
+            autocomplete="off" />
+        </div>
+
+        <div id="followers-list" class="followers-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const usernamesContainer = document.getElementById('usernames-container');
+    const addUsernameBtn = document.getElementById('add-username-btn');
+    const searchBtn = document.getElementById('search-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const clearCacheBtn = document.getElementById('clear-cache-btn');
+    const cancelScanBtn = document.getElementById('cancel-scan-btn');
+    const copyBtn = document.getElementById('copy-btn');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    const exportJsonBtn = document.getElementById('export-json-btn');
+    const filterBar = document.getElementById('filter-bar');
+    const filterInput = document.getElementById('filter-input');
+    const excludeInput = document.getElementById('exclude-input');
+    const useExcludedFile = document.getElementById('use-excluded-file');
+    const sessionIdInput = document.getElementById('session-id-input');
+    const clearSessionToggle = document.getElementById('clear-session-toggle');
+    const loadingSection = document.getElementById('loading-section');
+    const resultsSection = document.getElementById('results-section');
+    const errorSection = document.getElementById('error-section');
+    const followersList = document.getElementById('followers-list');
+
+    let latestMutuals = [];
+    let currentMode = 'mutual_followers';
+    let activeEventSource = null;
+
+    excludeInput.value = localStorage.getItem('mutualz_excluded') || '';
+    useExcludedFile.checked = localStorage.getItem('mutualz_use_excluded_file') === 'true';
+
+    async function checkSessionStatus() {
+      const dot = document.getElementById('session-dot');
+      const text = document.getElementById('session-text');
+      try {
+        const res = await fetch('/api/session-status');
+        const data = await res.json();
+        if (data.configured) {
+          dot.classList.add('dot-ok');
+          text.textContent = 'SESSION READY';
+        } else {
+          dot.classList.add('dot-warn');
+          text.textContent = 'SESSION MISSING (.env)';
+        }
+      } catch {
+        text.textContent = 'LOCAL AUDIENCE ANALYZER';
+      }
+    }
+
+    async function loadExcludedFileIfEnabled() {
+      if (!useExcludedFile.checked) return;
+      try {
+        const res = await fetch('/api/excluded');
+        const data = await res.json();
+        if (Array.isArray(data.usernames) && data.usernames.length) {
+          const merged = Array.from(new Set([...getExcludedSet(), ...data.usernames]));
+          excludeInput.value = merged.join(', ');
+          localStorage.setItem('mutualz_excluded', excludeInput.value);
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    async function saveExcludedFileIfEnabled() {
+      if (!useExcludedFile.checked) return;
+      try {
+        await fetch('/api/excluded', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usernames: Array.from(getExcludedSet()) })
+        });
+      } catch {
+        // Ignore
+      }
+    }
+
+    checkSessionStatus();
+    loadExcludedFileIfEnabled();
+
+    function getExcludedSet() {
+      return new Set(
+        excludeInput.value
+          .split(',')
+          .map(s => s.trim().replace(/^@/, '').toLowerCase())
+          .filter(Boolean)
+      );
+    }
+
+    function getVisibleMutuals() {
+      const q = filterInput.value.trim().toLowerCase();
+      const excluded = getExcludedSet();
+      return latestMutuals.filter(f => {
+        if (excluded.has(f.username.toLowerCase())) return false;
+        if (!q) return true;
+        return f.username.toLowerCase().includes(q) ||
+          (f.full_name && f.full_name.toLowerCase().includes(q));
+      });
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function updateAddButtonVisibility() {
+      const count = usernamesContainer.querySelectorAll('.input-row').length;
+      const canAdd = currentMode === 'mutual_following' && count < 3;
+      addUsernameBtn.style.display = canAdd ? 'inline-flex' : 'none';
+    }
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMode = btn.dataset.mode;
+
+        if (currentMode !== 'mutual_following') {
+          const rows = usernamesContainer.querySelectorAll('.input-row');
+          for (let i = 2; i < rows.length; i++) {
+            rows[i].remove();
+          }
+          renumberRows();
+        }
+        updateAddButtonVisibility();
+      });
+    });
+
+    updateAddButtonVisibility();
+
+    function renumberRows() {
+      const rows = usernamesContainer.querySelectorAll('.input-row');
+      rows.forEach((row, idx) => {
+        row.querySelector('.input-num').textContent = String(idx + 1).padStart(2, '0');
+      });
+    }
+
+    addUsernameBtn.addEventListener('click', () => {
+      const count = usernamesContainer.querySelectorAll('.input-row').length + 1;
+      const row = document.createElement('div');
+      row.className = 'input-row';
+
+      const num = document.createElement('span');
+      num.className = 'input-num';
+      num.textContent = String(count).padStart(2, '0');
+
+      const prefix = document.createElement('span');
+      prefix.className = 'at-prefix';
+      prefix.textContent = '@';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'username-input';
+      input.placeholder = 'username';
+      input.autocomplete = 'off';
+      input.autocorrect = 'off';
+      input.autocapitalize = 'off';
+      input.spellcheck = false;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'remove-row-btn';
+      removeBtn.title = 'Remove profile';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        row.remove();
+        renumberRows();
+        updateAddButtonVisibility();
+      });
+
+      row.append(num, prefix, input, removeBtn);
+      usernamesContainer.appendChild(row);
+      updateAddButtonVisibility();
+      input.focus();
+    });
+
+    usernamesContainer.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        searchBtn.click();
+      }
+    });
+
+    searchBtn.addEventListener('click', async () => {
+      const usernames = Array.from(document.querySelectorAll('.username-input'))
+        .map(i => i.value.trim().replace(/^@/, ''))
+        .filter(v => v.length > 0);
+
+      if (usernames.length < 2) {
+        showError('Please enter at least 2 usernames to compare.');
+        return;
+      }
+      await fetchMutualFollowers(usernames);
+    });
+
+    clearBtn.addEventListener('click', () => {
+      resultsSection.style.display = 'none';
+      errorSection.style.display = 'none';
+      loadingSection.style.display = 'none';
+      filterInput.value = '';
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const visible = getVisibleMutuals();
+      if (!visible.length) return;
+      const text = visible.map(f => `@${f.username}`).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => { copyBtn.textContent = orig; }, 1500);
+      } catch {
+        // Fallback ignored
+      }
+    });
+
+    exportCsvBtn.addEventListener('click', () => {
+      const visible = getVisibleMutuals();
+      if (!visible.length) return;
+      const escapeCsv = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+      const rows = [
+        ['username', 'full_name', 'profile_url'].join(','),
+        ...visible.map(f => [
+          escapeCsv(f.username),
+          escapeCsv(f.full_name),
+          escapeCsv(`https://www.instagram.com/${f.username}/`)
+        ].join(','))
+      ];
+      downloadFile('mutualz-results.csv', rows.join('\n'), 'text/csv;charset=utf-8;');
+    });
+
+    exportJsonBtn.addEventListener('click', () => {
+      const visible = getVisibleMutuals();
+      if (!visible.length) return;
+      const payload = visible.map(f => ({
+        username: f.username,
+        full_name: f.full_name || '',
+        profile_url: `https://www.instagram.com/${f.username}/`,
+        is_verified: Boolean(f.is_verified),
+        is_private: Boolean(f.is_private),
+      }));
+      downloadFile('mutualz-results.json', JSON.stringify(payload, null, 2), 'application/json');
+    });
+
+    filterInput.addEventListener('input', () => {
+      renderFollowers(getVisibleMutuals());
+    });
+
+    excludeInput.addEventListener('input', () => {
+      localStorage.setItem('mutualz_excluded', excludeInput.value);
+      saveExcludedFileIfEnabled();
+      const visible = getVisibleMutuals();
+      document.getElementById('mutual-count').textContent = visible.length;
+      renderFollowers(visible);
+    });
+
+    useExcludedFile.addEventListener('change', async () => {
+      localStorage.setItem('mutualz_use_excluded_file', String(useExcludedFile.checked));
+      if (useExcludedFile.checked) {
+        await loadExcludedFileIfEnabled();
+        await saveExcludedFileIfEnabled();
+        const visible = getVisibleMutuals();
+        document.getElementById('mutual-count').textContent = visible.length;
+        renderFollowers(visible);
+      }
+    });
+
+    clearCacheBtn.addEventListener('click', async () => {
+      try {
+        await fetch('/api/cache/clear', { method: 'POST' });
+        const orig = clearCacheBtn.textContent;
+        clearCacheBtn.textContent = 'Cache Cleared!';
+        setTimeout(() => { clearCacheBtn.textContent = orig; }, 1500);
+      } catch {
+        // Ignore
+      }
+    });
+
+    cancelScanBtn.addEventListener('click', () => {
+      if (activeEventSource) {
+        activeEventSource.close();
+        activeEventSource = null;
+      }
+      searchBtn.disabled = false;
+      loadingSection.style.display = 'none';
+    });
+
+    function fetchMutualFollowers(usernames) {
+      resultsSection.style.display = 'none';
+      errorSection.style.display = 'none';
+      loadingSection.style.display = 'flex';
+      document.getElementById('loading-text').textContent = 'Starting scan...';
+      searchBtn.disabled = true;
+
+      const params = new URLSearchParams({
+        usernames: usernames.join(','),
+        mode: currentMode,
+      });
+      const customSessionId = sessionIdInput.value.trim();
+      if (customSessionId) {
+        params.set('sessionId', customSessionId);
+      }
+
+      if (activeEventSource) {
+        activeEventSource.close();
+      }
+      const es = new EventSource(`/api/mutual-followers/stream?${params.toString()}`);
+      activeEventSource = es;
+
+      es.addEventListener('progress', (e) => {
+        const info = JSON.parse(e.data);
+        const label = info.cached
+          ? `Loaded @${info.username} (${info.fetched} cached)`
+          : `Fetching @${info.username} ${info.type} (${info.fetched} loaded)...`;
+        document.getElementById('loading-text').textContent = label;
+      });
+
+      es.addEventListener('result', (e) => {
+        es.close();
+        activeEventSource = null;
+        searchBtn.disabled = false;
+        loadingSection.style.display = 'none';
+        if (clearSessionToggle.checked) sessionIdInput.value = '';
+        displayResults(JSON.parse(e.data));
+        resultsSection.style.display = 'block';
+      });
+
+      es.addEventListener('scan_error', (e) => {
+        es.close();
+        activeEventSource = null;
+        searchBtn.disabled = false;
+        loadingSection.style.display = 'none';
+        if (clearSessionToggle.checked) sessionIdInput.value = '';
+        const data = JSON.parse(e.data);
+        showError(data.error || 'Failed to fetch mutual followers');
+      });
+
+      es.onerror = () => {
+        es.close();
+        activeEventSource = null;
+        searchBtn.disabled = false;
+        loadingSection.style.display = 'none';
+        showError('Connection lost while scanning. Please try again.');
+      };
+    }
+
+    function displayResults(data) {
+      document.getElementById('accounts-count').textContent = data.usernames.length;
+      latestMutuals = data.mutualFollowers || [];
+      filterInput.value = '';
+      const visible = getVisibleMutuals();
+      document.getElementById('mutual-count').textContent = visible.length;
+      renderFollowers(visible);
+    }
+
+    function renderFollowers(list) {
+      followersList.innerHTML = '';
+
+      if (!list.length) {
+        const empty = document.createElement('p');
+        empty.className = 'no-results';
+        empty.textContent = latestMutuals.length
+          ? 'No mutual followers match your filter.'
+          : 'No mutual followers found across these accounts.';
+        followersList.appendChild(empty);
+        return;
+      }
+
+      const fallback = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'><rect fill='%2318181f' width='60' height='60'/><text x='30' y='38' text-anchor='middle' fill='%2371717a' font-size='22' font-family='sans-serif'>?</text></svg>`;
+
+      list.forEach((follower, i) => {
+        const card = document.createElement('a');
+        card.className = 'follower-card';
+        card.href = `https://www.instagram.com/${encodeURIComponent(follower.username)}/`;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+        card.style.animationDelay = `${Math.min(i, 20) * 25}ms`;
+
+        const imgWrap = document.createElement('div');
+        imgWrap.className = 'avatar-wrap';
+
+        const img = document.createElement('img');
+        img.src = follower.profile_pic_url || fallback;
+        img.alt = follower.username;
+        img.className = 'follower-avatar';
+        img.referrerPolicy = 'no-referrer';
+        img.loading = 'lazy';
+        img.onerror = () => { img.src = fallback; };
+
+        imgWrap.appendChild(img);
+
+        const meta = document.createElement('div');
+        meta.className = 'follower-meta';
+
+        const unameRow = document.createElement('div');
+        unameRow.className = 'follower-username-row';
+
+        const uname = document.createElement('p');
+        uname.className = 'follower-username';
+        uname.textContent = `@${follower.username}`;
+        unameRow.appendChild(uname);
+
+        if (follower.is_verified) {
+          const v = document.createElement('span');
+          v.className = 'badge-verified';
+          v.title = 'Verified';
+          v.textContent = '✓';
+          unameRow.appendChild(v);
+        }
+
+        if (follower.is_private) {
+          const p = document.createElement('span');
+          p.className = 'badge-private';
+          p.textContent = 'Private';
+          unameRow.appendChild(p);
+        }
+
+        const fname = document.createElement('p');
+        fname.className = 'follower-name';
+        fname.textContent = follower.full_name || '—';
+
+        const excludeBtn = document.createElement('button');
+        excludeBtn.type = 'button';
+        excludeBtn.className = 'card-exclude-btn';
+        excludeBtn.title = `Exclude @${follower.username}`;
+        excludeBtn.textContent = '×';
+        excludeBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const set = getExcludedSet();
+          set.add(follower.username.toLowerCase());
+          excludeInput.value = Array.from(set).join(', ');
+          localStorage.setItem('mutualz_excluded', excludeInput.value);
+          saveExcludedFileIfEnabled();
+          const visible = getVisibleMutuals();
+          document.getElementById('mutual-count').textContent = visible.length;
+          renderFollowers(visible);
+        });
+
+        meta.append(unameRow, fname);
+        card.append(imgWrap, meta, excludeBtn);
+        followersList.appendChild(card);
+      });
+    }
+
+    function showError(msg) {
+      loadingSection.style.display = 'none';
+      resultsSection.style.display = 'none';
+      errorSection.style.display = 'block';
+      document.getElementById('error-message').textContent = msg;
+    }
+  </script>
+</body>
+
+</html>
