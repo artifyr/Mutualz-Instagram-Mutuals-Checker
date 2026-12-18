@@ -43,6 +43,8 @@
           <button type="button" class="mode-btn" data-mode="mutual_following">Mutual Following</button>
         </div>
 
+        <div id="recent-scans" class="recent-scans" style="display: none;"></div>
+
         <div id="usernames-container" class="usernames-container">
           <div class="input-row">
             <span class="input-num">01</span>
@@ -155,6 +157,12 @@
         <div class="filter-bar" id="filter-bar">
           <input type="text" id="filter-input" class="filter-input" placeholder="Filter by username or name..."
             autocomplete="off" />
+          <select id="sort-select" class="sort-select" aria-label="Sort results">
+            <option value="default">Sort: Default</option>
+            <option value="username">Username (A–Z)</option>
+            <option value="full_name">Full Name (A–Z)</option>
+            <option value="verified">Verified First</option>
+          </select>
         </div>
 
         <div id="followers-list" class="followers-list"></div>
@@ -174,6 +182,8 @@
     const exportJsonBtn = document.getElementById('export-json-btn');
     const filterBar = document.getElementById('filter-bar');
     const filterInput = document.getElementById('filter-input');
+    const sortSelect = document.getElementById('sort-select');
+    const recentScansEl = document.getElementById('recent-scans');
     const excludeInput = document.getElementById('exclude-input');
     const useExcludedFile = document.getElementById('use-excluded-file');
     const sessionIdInput = document.getElementById('session-id-input');
@@ -236,8 +246,58 @@
       }
     }
 
+    function saveRecentScan(usernames, mode) {
+      let recent = [];
+      try {
+        recent = JSON.parse(localStorage.getItem('mutualz_recent_scans') || '[]');
+      } catch {
+        recent = [];
+      }
+      const key = `${mode}:${usernames.map(u => u.toLowerCase()).join(',')}`;
+      recent = recent.filter(item => `${item.mode}:${item.usernames.map(u => u.toLowerCase()).join(',')}` !== key);
+      recent.unshift({ usernames, mode });
+      localStorage.setItem('mutualz_recent_scans', JSON.stringify(recent.slice(0, 5)));
+      renderRecentScans();
+    }
+
+    function renderRecentScans() {
+      let recent = [];
+      try {
+        recent = JSON.parse(localStorage.getItem('mutualz_recent_scans') || '[]');
+      } catch {
+        recent = [];
+      }
+      recentScansEl.innerHTML = '';
+      if (!recent.length) {
+        recentScansEl.style.display = 'none';
+        return;
+      }
+      recentScansEl.style.display = 'flex';
+      recent.forEach(item => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'recent-chip';
+        const modeTag = item.mode === 'following_overlap' ? ' (01→02)' : item.mode === 'mutual_following' ? ' (Following)' : '';
+        chip.textContent = item.usernames.map(u => `@${u}`).join(' × ') + modeTag;
+        chip.addEventListener('click', () => {
+          const modeBtn = document.querySelector(`.mode-btn[data-mode="${item.mode}"]`);
+          if (modeBtn) modeBtn.click();
+          while (usernamesContainer.querySelectorAll('.input-row').length < item.usernames.length) {
+            addUsernameBtn.click();
+          }
+          const inputs = usernamesContainer.querySelectorAll('.username-input');
+          inputs.forEach((inp, idx) => {
+            inp.value = item.usernames[idx] || '';
+          });
+          updateSearchButtonState();
+        });
+        recentScansEl.appendChild(chip);
+      });
+    }
+
     checkSessionStatus();
     loadExcludedFileIfEnabled();
+    renderRecentScans();
 
     function getExcludedSet() {
       return new Set(
@@ -251,12 +311,24 @@
     function getVisibleMutuals() {
       const q = filterInput.value.trim().toLowerCase();
       const excluded = getExcludedSet();
-      return latestMutuals.filter(f => {
+      const filtered = latestMutuals.filter(f => {
         if (excluded.has(f.username.toLowerCase())) return false;
         if (!q) return true;
         return f.username.toLowerCase().includes(q) ||
           (f.full_name && f.full_name.toLowerCase().includes(q));
       });
+
+      const sortBy = sortSelect.value;
+      if (sortBy === 'username') {
+        return [...filtered].sort((a, b) => a.username.localeCompare(b.username));
+      }
+      if (sortBy === 'full_name') {
+        return [...filtered].sort((a, b) => (a.full_name || a.username).localeCompare(b.full_name || b.username));
+      }
+      if (sortBy === 'verified') {
+        return [...filtered].sort((a, b) => Number(Boolean(b.is_verified)) - Number(Boolean(a.is_verified)));
+      }
+      return filtered;
     }
 
     function downloadFile(filename, content, mimeType) {
@@ -427,6 +499,10 @@
       renderFollowers(getVisibleMutuals());
     });
 
+    sortSelect.addEventListener('change', () => {
+      renderFollowers(getVisibleMutuals());
+    });
+
     excludeInput.addEventListener('input', () => {
       localStorage.setItem('mutualz_excluded', excludeInput.value);
       saveExcludedFileIfEnabled();
@@ -502,7 +578,9 @@
         searchBtn.disabled = false;
         loadingSection.style.display = 'none';
         if (clearSessionToggle.checked) sessionIdInput.value = '';
-        displayResults(JSON.parse(e.data));
+        const data = JSON.parse(e.data);
+        saveRecentScan(data.usernames, currentMode);
+        displayResults(data);
         resultsSection.style.display = 'block';
       });
 
